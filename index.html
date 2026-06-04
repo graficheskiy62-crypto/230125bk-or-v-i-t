@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teachable Machine - Детектор</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.6);
+            background: linear-gradient(45deg, #667eea, #764ba2, #f093fb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 1px;
+        }
+
+        #startButton {
+            background: linear-gradient(45deg, #ff6b6b, #feca57, #ff9ff3);
+            background-size: 200% 200%;
+            color: white;
+            border: none;
+            padding: 20px 60px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            animation: buttonGlow 3s ease infinite;
+        }
+
+        @keyframes buttonGlow {
+            0%, 100% { background-position: 0% 50%; box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5); }
+            50% { background-position: 100% 50%; box-shadow: 0 8px 35px rgba(254, 202, 87, 0.7); }
+        }
+
+        #startButton:hover {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(255, 159, 243, 0.7);
+        }
+
+        #startButton:active {
+            transform: translateY(-1px) scale(1.02);
+        }
+
+        #startButton:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            animation: none;
+        }
+
+        #webcam-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+        }
+
+        #webcam-container.active {
+            opacity: 1;
+        }
+
+        #webcam-container canvas {
+            border-radius: 25px;
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(118, 75, 162, 0.4);
+            max-width: 100%;
+            height: auto;
+        }
+
+        #label-container {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            margin-bottom: 20px;
+        }
+
+        #label-container div {
+            font-size: 1.5rem;
+            margin: 12px 0;
+            padding: 14px 22px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #label-container div.highlight-priwedenie {
+            background: linear-gradient(45deg, rgba(255, 107, 107, 0.3), rgba(254, 202, 87, 0.3));
+            transform: scale(1.03);
+            box-shadow: 0 0 20px rgba(255, 159, 243, 0.4);
+        }
+
+        #label-container div.highlight-pacman {
+            background: linear-gradient(45deg, rgba(255, 234, 0, 0.3), rgba(255, 165, 0, 0.3));
+            transform: scale(1.03);
+            box-shadow: 0 0 20px rgba(255, 234, 0, 0.4);
+        }
+
+        #priwedenie-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
+            color: white;
+            padding: 40px 70px;
+            font-size: 3rem;
+            font-weight: bold;
+            border-radius: 25px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        #priwedenie-message.show {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+        }
+
+        #pacman-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0) rotate(-10deg);
+            background: linear-gradient(135deg, #ffe600, #ff8c00);
+            color: #1a1a2e;
+            padding: 40px 70px;
+            font-size: 3rem;
+            font-weight: bold;
+            border-radius: 25px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 234, 0, 0.5);
+            z-index: 1000;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.3);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        #pacman-message.show {
+            transform: translate(-50%, -50%) scale(1) rotate(0deg);
+            opacity: 1;
+        }
+
+        /* Индикатор озвучки */
+        #speech-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 10px 18px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 999;
+        }
+
+        #speech-indicator.active {
+            opacity: 1;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8rem; }
+            #startButton { padding: 16px 40px; font-size: 1.1rem; }
+            #label-container div { font-size: 1.1rem; padding: 10px 16px; }
+            #priwedenie-message { font-size: 2rem; padding: 25px 40px; }
+            #pacman-message { font-size: 2rem; padding: 25px 40px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Детектор объектов</h1>
+        <button type="button" id="startButton" onclick="init()">Start</button>
+        <div id="webcam-container"></div>
+        <div id="label-container"></div>
+    </div>
+
+    <div id="priwedenie-message">🐟 Прот это шпрот! 🎉</div>
+    <div id="pacman-message">🟡 Осетр проложка! 🎮</div>
+    <div id="speech-indicator">🔊 Говорю...</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script type="text/javascript">
+        const URL = "https://teachablemachine.withgoogle.com/models/hI0MoNeVb/";
+
+        let model, webcam, labelContainer, maxPredictions;
+        let previousTopClass = null;
+        let priwedenieTimeout = null;
+        let pacmanTimeout = null;
+        const CONFIDENCE_THRESHOLD = 0.85;
+
+        // === ОЗВУЧКА ===
+        let russianVoice = null;
+
+        // Загружаем голоса (некоторые браузеры загружают их асинхронно)
+        function loadVoices() {
+            const voices = speechSynthesis.getVoices();
+            // Ищем русский голос
+            russianVoice = voices.find(v => v.lang === 'ru-RU') ||
+                           voices.find(v => v.lang.startsWith('ru')) ||
+                           null;
+        }
+
+        if ('speechSynthesis' in window) {
+            loadVoices();
+            speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function speak(text) {
+            if (!('speechSynthesis' in window)) {
+                console.warn('Озвучка не поддерживается браузером');
+                return;
+            }
+
+            // Отменяем предыдущую речь, если она ещё звучит
+            speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ru-RU';
+            utterance.rate = 1.0;    // Скорость (0.1 - 10)
+            utterance.pitch = 1.1;   // Тон (0 - 2)
+            utterance.volume = 1.0;  // Громкость (0 - 1)
+
+            if (russianVoice) {
+                utterance.voice = russianVoice;
+            }
+
+            // Показываем индикатор во время речи
+            const indicator = document.getElementById("speech-indicator");
+            utterance.onstart = () => indicator.classList.add("active");
+            utterance.onend = () => indicator.classList.remove("active");
+            utterance.onerror = () => indicator.classList.remove("active");
+
+            speechSynthesis.speak(utterance);
+        }
+
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+
+            const flip = true;
+            webcam = new tmImage.Webcam(400, 400, flip);
+            await webcam.setup();
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
+            document.getElementById("webcam-container").classList.add("active");
+
+            labelContainer = document.getElementById("label-container");
+            for (let i = 0; i < maxPredictions; i++) {
+                labelContainer.appendChild(document.createElement("div"));
+            }
+
+            document.getElementById("startButton").disabled = true;
+            document.getElementById("startButton").textContent = "Работает...";
+
+            // Проговариваем приветствие после запуска
+            setTimeout(() => speak("Детектор запущен"), 500);
+        }
+
+        async function loop() {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+
+            let topClass = prediction[0];
+            for (let i = 1; i < maxPredictions; i++) {
+                if (prediction[i].probability > topClass.probability) {
+                    topClass = prediction[i];
+                }
+            }
+
+            for (let i = 0; i < maxPredictions; i++) {
+                const classPrediction =
+                    prediction[i].className + ": " + (prediction[i].probability * 100).toFixed(1) + "%";
+                labelContainer.childNodes[i].innerHTML = classPrediction;
+
+                labelContainer.childNodes[i].classList.remove("highlight-priwedenie", "highlight-pacman");
+                
+                if (prediction[i].className === topClass.className && topClass.probability > CONFIDENCE_THRESHOLD) {
+                    const className = prediction[i].className.toLowerCase();
+                    if (className.includes("priwedenie")) {
+                        labelContainer.childNodes[i].classList.add("highlight-priwedenie");
+                    } else if (className.includes("pac man") || className.includes("pacman")) {
+                        labelContainer.childNodes[i].classList.add("highlight-pacman");
+                    }
+                }
+            }
+
+            const className = topClass.className.toLowerCase();
+            const isPriwedenie = className.includes("priwedenie");
+            const isPacMan = className.includes("pac man") || className.includes("pacman");
+
+            if (isPriwedenie && topClass.probability >= CONFIDENCE_THRESHOLD) {
+                if (previousTopClass !== "priwedenie") {
+                    triggerPriwedenieDetection();
+                }
+                previousTopClass = "priwedenie";
+            } else if (isPacMan && topClass.probability >= CONFIDENCE_THRESHOLD) {
+                if (previousTopClass !== "pacman") {
+                    triggerPacmanDetection();
+                }
+                previousTopClass = "pacman";
+            } else {
+                previousTopClass = topClass.className;
+            }
+        }
+
+        function triggerPriwedenieDetection() {
+            const message = document.getElementById("priwedenie-message");
+            message.classList.add("show");
+
+            // 🔊 ОЗВУЧИВАЕМ ТЕКСТ
+            speak("Прот это шпрот!");
+
+            const duration = 2000;
+            const end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 5,
+                    angle: 60,
+                    spread: 70,
+                    origin: { x: 0, y: 0.7 },
+                    colors: ['#ff6b6b', '#feca57', '#ff9ff3', '#48dbfb', '#1dd1a1']
+                });
+                confetti({
+                    particleCount: 5,
+                    angle: 120,
+                    spread: 70,
+                    origin: { x: 1, y: 0.7 },
+                    colors: ['#ff6b6b', '#feca57', '#ff9ff3', '#48dbfb', '#1dd1a1']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+
+            if (priwedenieTimeout) clearTimeout(priwedenieTimeout);
+            priwedenieTimeout = setTimeout(() => {
+                message.classList.remove("show");
+            }, 2500);
+        }
+
+        function triggerPacmanDetection() {
+            const message = document.getElementById("pacman-message");
+            message.classList.add("show");
+
+            if (pacmanTimeout) clearTimeout(pacmanTimeout);
+            pacmanTimeout = setTimeout(() => {
+                message.classList.remove("show");
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
